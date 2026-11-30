@@ -32,6 +32,45 @@ ALLOWED_TAGS: frozenset[str] = frozenset(
     }
 )
 
+# MathML (QUIC-308): NEET chemistry/maths formulas come as MathML (WIRIS
+# editor output). Without these the sanitizer kept only the text inside,
+# glued together ("C6H5NO2→Fe/HClA→273K..."). Presentation tags only -
+# annotation-xml, maction and mglyph/malignmark stay out: annotation-xml can
+# switch the parser back to HTML inside <math>, and the others are known
+# mutation-XSS vectors. <annotation> holds editor source text; browsers don't
+# show it.
+MATHML_TAGS: frozenset[str] = frozenset(
+    {
+        "math",
+        "mi",
+        "mn",
+        "mo",
+        "ms",
+        "mtext",
+        "mspace",
+        "mrow",
+        "msub",
+        "msup",
+        "msubsup",
+        "mover",
+        "munder",
+        "munderover",
+        "mfrac",
+        "msqrt",
+        "mroot",
+        "mstyle",
+        "mpadded",
+        "mphantom",
+        "menclose",
+        "mtable",
+        "mtr",
+        "mtd",
+        "semantics",
+        "annotation",
+    }
+)
+ALLOWED_TAGS = ALLOWED_TAGS | MATHML_TAGS
+
 # Per-tag attribute allowlist. The implicit global allow is `style` (handled
 # below). Tags not listed here get no attributes beyond `style`.
 ALLOWED_ATTRIBUTES: dict[str, list[str]] = {
@@ -39,6 +78,17 @@ ALLOWED_ATTRIBUTES: dict[str, list[str]] = {
     "img": ["src", "alt", "loading", "width", "height", "style"],
     "th": ["colspan", "rowspan", "style"],
     "td": ["colspan", "rowspan", "style"],
+    # MathML (QUIC-308): layout attributes only - no href/src/event handlers.
+    "math": ["xmlns", "display", "class", "style"],
+    "mi": ["mathvariant", "style"],
+    "mn": ["mathvariant", "style"],
+    "mo": ["mathvariant", "stretchy", "fence", "separator", "style"],
+    "mtext": ["mathvariant", "style"],
+    "mspace": ["width", "height", "depth", "style"],
+    "mfrac": ["linethickness", "style"],
+    "mstyle": ["displaystyle", "scriptlevel", "mathvariant", "style"],
+    "menclose": ["notation", "style"],
+    "mtd": ["columnalign", "style"],
 }
 
 # Allowed schemes for any URL-bearing attribute (notably img.src). data:image
