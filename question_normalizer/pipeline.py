@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import html_repair, layout, math_tex, sanitizer, validation
+from . import html_repair, layout, math_tex, mathjax_svg, sanitizer, validation
 
 
 def _clean_html(text: str) -> str:
@@ -21,8 +21,11 @@ def _clean_html(text: str) -> str:
 
     Each span still goes through stages 1+2, as text: only its "<" and ">"
     are escaped first, so they can't start a tag. Entities, control
-    characters and line endings come out exactly as they always did."""
-    text, spans = math_tex.protect(text)
+    characters and line endings come out exactly as they always did.
+
+    MathJax SVG is turned back into MathML first (QUIC-330): the sanitizer
+    would otherwise drop the <svg> and the formula with it."""
+    text, spans = math_tex.protect(mathjax_svg.to_mathml(text))
     text = sanitizer.sanitize(html_repair.repair(text))
     spans = [
         sanitizer.sanitize(html_repair.repair(s.replace("<", "&lt;").replace(">", "&gt;")))
@@ -118,12 +121,13 @@ def fallback_one(question: dict, cause: str) -> dict:
         raw_text = raw_question.get("text") or ""
     else:
         raw_text = str(raw_question)
-    safe_text = sanitizer.sanitize(raw_text)
+    # MathJax first, as in the main path: sanitizing drops its <svg> (QUIC-330).
+    safe_text = sanitizer.sanitize(mathjax_svg.to_mathml(raw_text))
 
     safe_answers: list[str] = []
     for a in question.get("answers") or []:
         try:
-            safe_answers.append(sanitizer.sanitize(str(a)))
+            safe_answers.append(sanitizer.sanitize(mathjax_svg.to_mathml(str(a))))
         except Exception:
             # Last-resort: escape angle brackets to keep it visible-but-safe.
             safe_answers.append(str(a).replace("<", "&lt;").replace(">", "&gt;"))
